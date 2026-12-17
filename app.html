@@ -1,0 +1,1893 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ataa store — رفع جودة الفيديو والصور قبل النشر</title>
+<meta name="description" content="ارفع دقة الفيديو والصور إلى 1080p أو 2K أو 4K داخل متصفحك، وصدّرها بإعدادات ترميز مخصصة لتيك توك. لا يُرفع أي ملف لأي خادم." />
+<meta name="theme-color" content="#064e43" />
+<link rel="canonical" href="https://ataa-studio.devs.surf/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="ataa store" />
+<meta property="og:url" content="https://ataa-studio.devs.surf/" />
+<meta property="og:title" content="ataa store — رفع جودة الفيديو والصور قبل النشر" />
+<meta property="og:description" content="ارفع دقة الفيديو والصور إلى 1080p أو 2K أو 4K داخل متصفحك، وصدّرها بإعدادات ترميز مخصصة لتيك توك. لا يُرفع أي ملف لأي خادم." />
+<meta property="og:locale" content="ar_AR" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="ataa store — رفع جودة الفيديو والصور قبل النشر" />
+<meta name="twitter:description" content="ارفع دقة الفيديو والصور إلى 1080p أو 2K أو 4K داخل متصفحك، وصدّرها بإعدادات ترميز مخصصة لتيك توك. لا يُرفع أي ملف لأي خادم." />
+<link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+
+<!--
+  ══════════════════════════════════════════════════════════════════════════
+  ملاحظة تقنية (Cross-Origin Isolation):
+  النواة المستخدمة أحادية الخيط (single-thread) وتعمل بدون أي رؤوس خاصة.
+  نواة core-mt متعددة الخيوط لا تُستخدم لأن العامل الداخلي (pthread) لا يُهيأ
+  عبر blob URLs، فكانت تُعلّق الترميز عند أول إطار. للتحكم بالسرعة نستخدم
+  preset مختلف (ultrafast / superfast / medium) مع نفس الجودة (CRF 15).
+  ══════════════════════════════════════════════════════════════════════════
+-->
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Cairo:wght@700;900&display=swap" rel="stylesheet" />
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: '#08090b',
+          panel: '#101216',
+          soft: '#171a1f',
+          line: 'rgba(255,255,255,.09)',
+          accent: '#064e43',
+          'accent-soft': '#43b8a1',
+          muted: '#9aa4b2',
+          faint: '#6d7684',
+        },
+        fontFamily: {
+          sans: ['"IBM Plex Sans Arabic"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        },
+        boxShadow: {
+          card: '0 1px 0 0 rgba(255,255,255,.04) inset, 0 24px 60px -40px rgba(0,0,0,.9)',
+          glow: '0 0 0 1px rgba(67,184,161,.22), 0 18px 50px -22px rgba(6,78,67,.9)',
+        },
+        borderRadius: { card: '20px', control: '12px' },
+      },
+    },
+  }
+</script>
+<style>
+  html { color-scheme: dark; }
+  body { background: radial-gradient(1200px 600px at 85% -10%, rgba(6,78,67,.55), transparent 62%), #08090b; }
+  ::selection { background: #43b8a1; color: #04211c; }
+  .grid-fade {
+    background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+  }
+  input[type="range"] { accent-color: #43b8a1; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .fade-in { animation: fade .35s ease both; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  [hidden] { display: none !important; }
+
+  /* ══════════ شاشة الترحيب (ataa store) ══════════ */
+  #intro {
+    position: fixed; inset: 0; z-index: 100;
+    display: grid; place-items: center;
+    background: radial-gradient(70% 62% at 50% 42%, #0a6b5c 0%, #064e43 48%, #04211c 100%);
+    transition: opacity .75s ease, visibility .75s ease;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #intro.intro-out { opacity: 0; visibility: hidden; }
+  .intro-stack { display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2.4vw, 18px); padding: 24px; text-align: center; }
+  .intro-word {
+    font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    font-weight: 900;
+    font-size: clamp(46px, 12.5vw, 104px);
+    line-height: 1;
+    letter-spacing: -.02em;
+    direction: ltr;
+    color: #ffffff;
+    padding-left: .06em;
+    opacity: 0;
+    transform: scale(.94);
+    filter: drop-shadow(0 26px 60px rgba(0, 0, 0, .55));
+    animation: introWord 1.15s cubic-bezier(.16, .84, .24, 1) .1s forwards;
+  }
+  .intro-rule {
+    width: 52px; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, #43b8a1, transparent);
+    opacity: 0;
+    animation: introHi .85s ease .8s forwards;
+  }
+  .intro-hi {
+    font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    font-size: clamp(16px, 4.2vw, 22px);
+    color: #d9ece4;
+    opacity: 0;
+    transform: translateY(10px);
+    animation: introHi .9s ease .95s forwards;
+  }
+  @keyframes introWord { to { opacity: 1; transform: scale(1); } }
+  @keyframes introHi { to { opacity: 1; transform: none; } }
+  body.intro-lock { overflow: hidden; }
+  .brand-word { font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif; font-weight: 900; }
+  @media (prefers-reduced-motion: reduce) {
+    .intro-word, .intro-rule, .intro-hi { animation-duration: .01ms; animation-delay: 0s; opacity: 1; transform: none; }
+  }
+</style>
+</head>
+
+<body class="min-h-screen font-sans text-zinc-100 antialiased">
+  <!-- ══════════ شاشة الترحيب ══════════ -->
+  <div id="intro" role="status" aria-label="ataa store — حياك الله" tabindex="0">
+    <div class="intro-stack">
+      <div class="intro-word">ataa store</div>
+      <span class="intro-rule"></span>
+      <p class="intro-hi">حياك الله</p>
+    </div>
+  </div>
+
+  <div class="pointer-events-none fixed inset-x-0 top-0 h-[380px] grid-fade"></div>
+
+  <!-- ══════════ Header ══════════ -->
+  <header class="sticky top-0 z-40 border-b border-line bg-ink/80 backdrop-blur-xl">
+    <div class="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4 px-5">
+      <a href="./app.html" class="flex items-center gap-3">
+        <span class="brand-word grid place-items-center rounded-xl bg-accent px-2.5 py-2 text-[15px] leading-none text-white">at</span>
+        <span class="leading-none">
+          <span class="block text-[16px] font-semibold tracking-tight">ataa store</span>
+          <span class="mt-1 block text-[11.5px] text-muted">رفع جودة · بدون خادم</span>
+        </span>
+      </a>
+      <span class="hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[12px] text-muted sm:inline-flex">
+        <span class="size-1.5 rounded-full bg-accent-soft"></span>
+        كل المعالجة داخل متصفحك
+      </span>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-5xl px-5 pb-20">
+    <!-- ══════════ Hero ══════════ -->
+    <section class="pt-10 sm:pt-16">
+      <p class="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-panel/60 px-3 py-1 text-[12.5px] text-muted">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3.5 text-accent-soft"><path d="m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>
+        Lanczos + Unsharp · ترميز H.264 جاهز لتيك توك
+      </p>
+      <h1 class="max-w-[760px] text-balance text-[34px] font-semibold leading-[1.18] tracking-tight sm:text-[50px]">
+        ارفع دقة مقطعك وصورتك… <span class="text-accent-soft">قبل</span> أن يضغطها تيك توك
+      </h1>
+      <p class="mt-4 max-w-[620px] text-[15px] leading-relaxed text-muted sm:text-[16px]">
+        اختر ملفًا من جهازك، حدّد 1080p أو 2K أو 4K، وشغّل الوضع المضاد للضغط. الملف لا يغادر جهازك أبدًا —
+        المعالجة كلها تتم بـ FFmpeg.wasm و Canvas داخل المتصفح.
+      </p>
+    </section>
+
+    <!-- ══════════ Dropzone ══════════ -->
+    <section class="mt-8">
+      <div id="dropzone" class="group relative flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-white/15 bg-panel/70 px-6 py-12 text-center transition-colors hover:border-accent-soft/50 hover:bg-panel">
+        <input id="fileInput" type="file" accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" class="absolute inset-0 z-10 size-full cursor-pointer opacity-0" aria-label="اختر فيديو أو صورة" />
+        <span class="pointer-events-none grid size-14 place-items-center rounded-2xl bg-soft text-accent-soft ring-1 ring-line">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-6"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </span>
+        <div class="pointer-events-none">
+          <p class="text-[16px] font-medium">اسحب ملفك هنا أو اضغط للاختيار</p>
+          <p class="mt-1.5 text-[13px] text-muted">فيديو MP4 · MOV · WebM &nbsp;|&nbsp; صورة PNG · JPG · WebP</p>
+        </div>
+        <span class="pointer-events-none mt-1 rounded-full border border-line px-3 py-1 text-[11.5px] text-faint">يعمل على الجوال والكمبيوتر</span>
+      </div>
+    </section>
+
+    <!-- ══════════ Error ══════════ -->
+    <div id="error" hidden class="mt-4 flex items-start gap-2.5 rounded-control border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13.5px] leading-relaxed text-red-300">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 size-4 shrink-0"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
+      <span id="errorText"></span>
+    </div>
+
+    <!-- ══════════ File card + settings ══════════ -->
+    <section id="fileCard" hidden class="fade-in mt-6 overflow-hidden rounded-card border border-line bg-panel shadow-card">
+      <div class="flex flex-col gap-5 p-5 sm:flex-row sm:items-start">
+        <div class="relative mx-auto w-full max-w-[220px] shrink-0 overflow-hidden rounded-[14px] bg-ink ring-1 ring-line sm:mx-0">
+          <div id="previewBox" class="aspect-[9/16] w-full"></div>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 id="fileName" class="truncate text-[15px] font-medium"></h2>
+              <p class="mt-1 text-[12.5px] text-muted">المصدر</p>
+            </div>
+            <button id="clearBtn" type="button" class="shrink-0 rounded-full border border-line px-3 py-1.5 text-[12px] text-muted transition-colors hover:border-red-400/40 hover:text-red-300">إزالة</button>
+          </div>
+
+          <div id="metaChips" class="mt-3 flex flex-wrap gap-1.5"></div>
+
+          <div class="mt-5">
+            <p class="mb-2 text-[12.5px] text-muted">الدقة المستهدفة</p>
+            <div id="targets" class="grid grid-cols-3 gap-1 rounded-control border border-line bg-soft/70 p-1">
+              <button type="button" data-target="1080" class="target-btn flex h-14 flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors">
+                <span class="text-[14px] font-semibold leading-none">1080p</span>
+                <span class="mt-1 text-[11px] leading-none opacity-70">HD</span>
+              </button>
+              <button type="button" data-target="1440" class="target-btn flex h-14 flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors">
+                <span class="text-[14px] font-semibold leading-none">2K</span>
+                <span class="mt-1 text-[11px] leading-none opacity-70">QHD</span>
+              </button>
+              <button type="button" data-target="2160" class="target-btn flex h-14 flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors">
+                <span class="text-[14px] font-semibold leading-none">4K</span>
+                <span class="mt-1 text-[11px] leading-none opacity-70">UHD</span>
+              </button>
+            </div>
+            <p id="outDims" class="mt-2 text-[12px] text-faint"></p>
+          </div>
+
+          <div class="mt-4">
+            <p class="mb-2 text-[12.5px] text-muted">سرعة الترميز</p>
+            <div id="speeds" class="grid grid-cols-4 gap-1 rounded-control border border-line bg-soft/70 p-1">
+              <button type="button" data-speed="fast" class="speed-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors">أقصى سرعة</button>
+              <button type="button" data-speed="balanced" class="speed-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors">متوازن</button>
+              <button type="button" data-speed="quality" class="speed-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors">أعلى جودة</button>
+              <button type="button" data-speed="copy" class="speed-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors">نسخ فوري</button>
+            </div>
+            <div id="fpsCaps" class="mt-2 grid grid-cols-2 gap-1 rounded-control border border-line bg-soft/70 p-1">
+              <button type="button" data-fpscap="0" class="fps-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors">إطارات المصدر</button>
+              <button type="button" data-fpscap="30" class="fps-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors">30 إطار — أسرع ×2</button>
+            </div>
+            <p id="speedHint" class="mt-2 text-[12px] text-faint"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- toggles -->
+      <div class="grid gap-px border-t border-line bg-line sm:grid-cols-2">
+        <button id="presetToggle" type="button" role="switch" aria-checked="true" class="flex items-start gap-3 bg-panel p-4 text-right transition-colors hover:bg-soft/60">
+          <span id="presetDot" class="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-accent-soft transition-colors">
+            <span id="presetKnob" class="absolute top-0.5 size-5 rounded-full bg-ink transition-all" style="right: 2px"></span>
+          </span>
+          <span class="min-w-0">
+            <span class="flex items-center gap-1.5 text-[13.5px] font-medium">وضع تيك توك المضاد للضغط</span>
+            <span class="mt-1 block text-[12px] leading-relaxed text-muted">CRF 15 · High profile · yuv420p · ‏15/25/35Mbps · صوت AAC 320k</span>
+          </span>
+        </button>
+
+        <button id="enhanceToggle" type="button" role="switch" aria-checked="true" class="flex items-start gap-3 bg-panel p-4 text-right transition-colors hover:bg-soft/60">
+          <span id="enhanceDot" class="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-accent-soft transition-colors">
+            <span id="enhanceKnob" class="absolute top-0.5 size-5 rounded-full bg-ink transition-all" style="right: 2px"></span>
+          </span>
+          <span class="min-w-0">
+            <span class="flex items-center gap-1.5 text-[13.5px] font-medium">إزالة التشويش + تقوية الحدّة</span>
+            <span class="mt-1 block text-[12px] leading-relaxed text-muted">hqdn3d ثم unsharp=3:3:0.9:3:3:0.5 (أو Convolution للصور)</span>
+          </span>
+        </button>
+
+        <button id="hdrToggle" type="button" role="switch" aria-checked="true" class="flex items-start gap-3 bg-panel p-4 text-right transition-colors hover:bg-soft/60 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2">
+          <span id="hdrDot" class="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-white/15 transition-colors">
+            <span id="hdrKnob" class="absolute top-0.5 size-5 rounded-full bg-white/70 transition-all" style="right: 18px"></span>
+          </span>
+          <span class="min-w-0">
+            <span class="flex flex-wrap items-center gap-1.5 text-[13.5px] font-medium">
+              إصلاح ألوان HDR
+              <span id="hdrBadge" hidden class="rounded-full border border-accent-soft/40 bg-accent-soft/10 px-2 py-0.5 text-[10.5px] font-normal text-accent-soft"></span>
+            </span>
+            <span id="hdrHint" class="mt-1 block text-[12px] leading-relaxed text-muted">يحوّل HDR10 أو HLG إلى SDR بألوان صحيحة باستخدام zscale + tonemap Hable.</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- image-only options -->
+      <div id="imageOpts" hidden class="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <span class="text-[12.5px] text-muted">إطار الصورة</span>
+          <div id="layouts" class="flex gap-1 rounded-control border border-line bg-soft/70 p-1">
+            <button type="button" data-layout="fill" class="layout-btn h-8 rounded-[9px] px-3 text-[12px] font-medium transition-colors">ملء الشاشة (قص)</button>
+            <button type="button" data-layout="fit" class="layout-btn h-8 rounded-[9px] px-3 text-[12px] font-medium transition-colors">الصورة كاملة</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[12.5px] text-muted">صيغة التصدير</span>
+          <div id="formats" class="flex gap-1 rounded-control border border-line bg-soft/70 p-1">
+            <button type="button" data-format="png" class="format-btn h-8 rounded-[9px] px-3 text-[12px] font-medium transition-colors">PNG</button>
+            <button type="button" data-format="webp" class="format-btn h-8 rounded-[9px] px-3 text-[12px] font-medium transition-colors">WebP 100%</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <p id="factorNote" class="text-[12.5px] text-muted"></p>
+        <button id="startBtn" type="button" class="inline-flex h-12 items-center justify-center gap-2 rounded-control bg-accent px-6 text-[14.5px] font-semibold text-white transition-transform active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          ابدأ المعالجة
+        </button>
+      </div>
+    </section>
+
+    <!-- ══════════ Progress ══════════ -->
+    <section id="progressCard" hidden class="fade-in mt-6 rounded-card border border-line bg-panel p-5 shadow-card">
+      <div class="flex items-center justify-between gap-4">
+        <p class="flex items-center gap-2.5 text-[14px] font-medium">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4 text-accent-soft spin"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>
+          <span id="stageText">جاري التحضير…</span>
+        </p>
+        <span id="pctText" class="text-[14px] tabular-nums text-muted">0%</span>
+      </div>
+      <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-soft">
+        <div id="barFill" class="h-full w-0 rounded-full bg-accent-soft transition-[width] duration-300"></div>
+      </div>
+      <p id="ffmpegLog" class="mt-3 line-clamp-2 min-h-[18px] text-[11.5px] leading-relaxed text-faint" dir="ltr"></p>
+      <p class="mt-2 text-[12px] text-muted">الترميز يكمل لو بدّلت التبويب أو أطفأت الشاشة، والشاشة تبقى صاحية تلقائيًا. لا تغلق التبويب — الإغلاق يوقف العمل.</p>
+    </section>
+
+    <!-- ══════════ Result ══════════ -->
+    <section id="resultCard" hidden class="fade-in mt-6 overflow-hidden rounded-card border border-accent-soft/30 bg-panel shadow-glow">
+      <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <span class="grid size-6 place-items-center rounded-full bg-accent text-white">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="size-3.5"><path d="m5 13 4 4L19 7"/></svg>
+        </span>
+        <h2 class="text-[15px] font-semibold">الملف جاهز للرفع</h2>
+      </div>
+      <div class="grid gap-6 p-5 sm:grid-cols-[200px_1fr] sm:items-start">
+        <div id="resultPreview" class="mx-auto w-full max-w-[200px] overflow-hidden rounded-[14px] bg-ink ring-1 ring-line"></div>
+        <div class="min-w-0">
+          <dl id="resultSpecs" class="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]"></dl>
+          <div id="sizeCompare" class="mt-4 rounded-control border border-line bg-soft/60 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-muted"></div>
+          <div id="ttForecast" hidden class="mt-3 rounded-control border border-accent-soft/25 bg-accent-soft/5 px-3.5 py-3 text-[12.5px] leading-relaxed text-muted"></div>
+          <div id="captionOut" hidden title="اضغط للنسخ" class="mt-3 cursor-pointer whitespace-pre-wrap rounded-control border border-line bg-soft/60 px-3.5 py-3 text-[12.5px] leading-relaxed text-zinc-200"></div>
+          <div class="mt-5 flex flex-wrap items-center gap-2.5">
+            <a id="downloadBtn" download class="inline-flex h-12 items-center justify-center gap-2 rounded-control bg-accent px-6 text-[14.5px] font-semibold text-white transition-transform active:scale-[.99]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              <span id="downloadLabel">تنزيل الملف</span>
+            </a>
+            <button id="againBtn" type="button" class="inline-flex h-12 items-center gap-2 rounded-control border border-line px-5 text-[14px] text-muted transition-colors hover:text-zinc-100">
+              جودة أخرى
+            </button>
+            <button id="coverBtn" type="button" class="inline-flex h-12 items-center gap-2 rounded-control border border-line px-5 text-[14px] text-muted transition-colors hover:text-zinc-100">
+              غلاف 1080×1920
+            </button>
+            <button id="captionBtn" type="button" class="inline-flex h-12 items-center gap-2 rounded-control border border-line px-5 text-[14px] text-muted transition-colors hover:text-zinc-100">
+              وصف تيك توك بالذكاء الاصطناعي
+            </button>
+          </div>
+          <p id="resultNote" class="mt-4 text-[12px] leading-relaxed text-faint"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ سجل المعالجات ══════════ -->
+    <section id="historySection" hidden class="fade-in mt-6 overflow-hidden rounded-card border border-line bg-panel/70">
+      <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <h2 class="text-[14px] font-semibold">السجل — آخر ما عالجته</h2>
+        <button id="historyClear" type="button" class="rounded-full border border-line px-3 py-1 text-[11.5px] text-muted transition-colors hover:border-red-400/40 hover:text-red-300">مسح السجل</button>
+      </div>
+      <ul id="historyList" class="text-[12.5px]"></ul>
+    </section>
+
+    <!-- ══════════ Info ══════════ -->
+    <section class="mt-14 grid gap-8 md:grid-cols-2">
+      <div>
+        <h2 class="text-[18px] font-semibold tracking-tight">قبل ما ترفعه على تيك توك</h2>
+        <ul id="tips" class="mt-4 grid gap-3 text-[13.5px] leading-relaxed text-muted"></ul>
+      </div>
+      <div class="rounded-card border border-line bg-panel/60 p-5">
+        <h2 class="text-[14.5px] font-semibold">كيف تعمل الأداة</h2>
+        <ol class="mt-3 grid gap-2.5 text-[13px] leading-relaxed text-muted">
+          <li>١. تختار ملفًا فيبقى على جهازك داخل ذاكرة المتصفح.</li>
+          <li>٢. الفيديو: ‏hqdn3d ← تكبير Lanczos ← unsharp ← H.264 High / yuv420p.</li>
+          <li>٣. الصورة: Canvas بدقة الإطار الهدف + Convolution Matrix للحدّة ثم PNG/WebP.</li>
+          <li>٤. المعدل لا يتجاوز 60 إطارًا/ثانية مهما كان المصدر.</li>
+          <li>٥. التحميل مباشر من المتصفح — لا سيرفر ولا انتظار رفع.</li>
+          <li>٦. مساعد ذكي أسفل الصفحة يجاوب على أي سؤال عن الأداة أو غيرها.</li>
+        </ol>
+        <details class="mt-4 border-t border-line pt-3 text-[12.5px] leading-relaxed text-faint">
+          <summary class="cursor-pointer text-muted">تفعيل SharedArrayBuffer (سرعة أعلى)</summary>
+          <p class="mt-2">النواة الحالية أحادية الخيط وتعمل بدون رؤوس خاصة. لتشغيل النواة متعددة الخيوط أرسل
+            <code class="text-zinc-300" dir="ltr">Cross-Origin-Opener-Policy: same-origin</code> و
+            <code class="text-zinc-300" dir="ltr">Cross-Origin-Embedder-Policy: require-corp</code>.
+            التفاصيل في تعليق داخل رأس الصفحة.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line">
+    <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-[12px] text-faint">
+              <p>ataa store · ملفاتك لا تغادر جهازك — لا خادم ولا رفع لأي خدمة.</p>
+      <p>FFmpeg.wasm 0.12 · يعمل داخل المتصفح</p>
+    </div>
+  </footer>
+
+  <!-- ══════════ مساعد ataa store الذكي ══════════ -->
+  <div id="aiRoot" class="fixed bottom-4 left-4 z-50 flex flex-col items-start gap-2.5 sm:bottom-6 sm:left-6">
+    <section id="aiPanel" hidden class="fade-in flex h-[min(70vh,520px)] w-[min(calc(100vw-2rem),382px)] flex-col overflow-hidden rounded-card border border-line bg-panel shadow-card">
+      <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <div class="flex items-center gap-2.5">
+          <span class="grid size-9 place-items-center rounded-xl bg-accent text-white">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+          </span>
+          <div>
+            <p class="text-[13.5px] font-semibold leading-none">مساعد ataa store</p>
+            <p class="mt-1 text-[11px] leading-none text-muted">ذكاء اصطناعي · أي سؤال</p>
+          </div>
+        </div>
+        <button id="aiClose" type="button" aria-label="إغلاق" class="grid size-8 place-items-center rounded-full border border-line text-muted transition-colors hover:text-zinc-100">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="aiMessages" dir="rtl" class="flex flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-3.5 text-[13px] leading-relaxed">
+        <div class="flex justify-start">
+          <div class="max-w-[92%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-soft px-3 py-2 text-zinc-200 ring-1 ring-line">هلا والله 👋 أنا مساعد ataa store. اسألني عن رفع جودة الفيديو والصور، تيك توك، أو أي شي يخطر على بالك.</div>
+        </div>
+      </div>
+
+      <div id="aiChips" class="flex flex-wrap gap-1.5 px-4 pb-2.5"></div>
+
+      <form id="aiForm" class="flex items-end gap-2 border-t border-line p-3">
+        <textarea id="aiInput" rows="1" placeholder="اكتب سؤالك…" class="max-h-24 min-h-[44px] w-full resize-none rounded-control border border-line bg-soft px-3 py-2.5 text-[13px] text-zinc-100 outline-none placeholder:text-faint focus:border-accent-soft/60"></textarea>
+        <button id="aiSend" type="submit" aria-label="إرسال" class="grid size-11 shrink-0 place-items-center rounded-control bg-accent text-white transition-transform active:scale-[.98] disabled:opacity-60">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="M4 12h15"/><path d="m13 6 6 6-6 6"/></svg>
+        </button>
+      </form>
+    </section>
+
+    <button id="aiToggle" type="button" class="inline-flex h-12 items-center gap-2 rounded-full bg-accent px-4 text-[13.5px] font-semibold text-white shadow-glow transition-transform active:scale-[.98]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+      <span>اسأل المساعد</span>
+    </button>
+  </div>
+
+  <script>
+    // ══════════ مساعد ataa store الذكي ══════════
+    (function () {
+      var panel = document.getElementById('aiPanel')
+      var toggle = document.getElementById('aiToggle')
+      var closeBtn = document.getElementById('aiClose')
+      var form = document.getElementById('aiForm')
+      var input = document.getElementById('aiInput')
+      var sendBtn = document.getElementById('aiSend')
+      var list = document.getElementById('aiMessages')
+      var chips = document.getElementById('aiChips')
+      if (!panel || !toggle || !form) return
+
+      var history = []
+      var busy = false
+
+      function openPanel() {
+        panel.hidden = false
+        toggle.hidden = true
+        input.focus()
+      }
+
+      function closePanel() {
+        panel.hidden = true
+        toggle.hidden = false
+      }
+
+      function clean(text) {
+        return String(text).replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^-\s+/gm, '• ')
+      }
+
+      function addBubble(text, who) {
+        var row = document.createElement('div')
+        row.className = 'flex ' + (who === 'me' ? 'justify-end' : 'justify-start')
+        var box = document.createElement('div')
+        box.className = who === 'me'
+          ? 'max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-accent px-3 py-2 text-white'
+          : 'max-w-[92%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-soft px-3 py-2 text-zinc-200 ring-1 ring-line'
+        box.textContent = who === 'ai' ? clean(text) : text
+        row.appendChild(box)
+        list.appendChild(row)
+        list.scrollTop = list.scrollHeight
+        return row
+      }
+
+      async function callApi(url, messages, direct) {
+        var body = direct
+          ? { model: 'openai', messages: [{ role: 'system', content: 'أجب بالعربية باختصار ووضوح.' }].concat(messages), max_tokens: 700 }
+          : { messages: messages }
+        var res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        var data = null
+        try { data = await res.json() } catch (error) {}
+        var reply = direct
+          ? ((data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim()
+          : ((data && data.reply) || '').trim()
+        return { ok: res.ok, status: res.status, reply: reply }
+      }
+
+      async function ask(question) {
+        question = (question || '').trim()
+        if (!question || busy) return
+        busy = true
+        sendBtn.disabled = true
+        input.value = ''
+        input.style.height = 'auto'
+        chips.hidden = true
+        addBubble(question, 'me')
+        history.push({ role: 'user', content: question })
+        var pending = addBubble('… يفكّر', 'ai')
+
+        var messages = history.slice(-8)
+        var answer = { ok: false, status: 0, reply: '' }
+        try {
+          answer = await callApi('./api/chat', messages, false)
+          if (!answer.reply) answer = await callApi('https://text.pollinations.ai/openai', messages, true)
+        } catch (error) {
+          answer = { ok: false, status: 0, reply: '' }
+        }
+
+        pending.remove()
+        if (answer.reply) {
+          addBubble(answer.reply, 'ai')
+          history.push({ role: 'assistant', content: answer.reply })
+        } else if (answer.status === 429 || answer.status === 402) {
+          addBubble('المساعد المجاني وصل حده الآن. انتظر نصف دقيقة وجرّب مرة ثانية.', 'ai')
+        } else {
+          addBubble('تعذّر الوصول للمساعد الآن. تأكد من اتصالك بالإنترنت وجرّب مرة ثانية.', 'ai')
+        }
+        busy = false
+        sendBtn.disabled = false
+        input.focus()
+      }
+
+      var SUGGESTIONS = ['وش أفضل دقة لتيك توك؟', 'ليش الترميز يطول؟', 'كيف أخلي مقطع ضعيف أوضح؟']
+      SUGGESTIONS.forEach(function (question) {
+        var button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'rounded-full border border-line bg-soft/60 px-2.5 py-1 text-[11.5px] text-muted transition-colors hover:border-accent-soft/50 hover:text-zinc-100'
+        button.textContent = question
+        button.addEventListener('click', function () { ask(question) })
+        chips.appendChild(button)
+      })
+
+      toggle.addEventListener('click', openPanel)
+      closeBtn.addEventListener('click', closePanel)
+      form.addEventListener('submit', function (event) {
+        event.preventDefault()
+        ask(input.value)
+      })
+      input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault()
+          ask(input.value)
+        }
+      })
+      input.addEventListener('input', function () {
+        input.style.height = 'auto'
+        input.style.height = Math.min(96, input.scrollHeight) + 'px'
+      })
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !panel.hidden) closePanel()
+      })
+    })()
+  </script>
+
+  <noscript><p class="p-6 text-center text-red-300">هذا التطبيق يحتاج تفعيل JavaScript.</p></noscript>
+
+  <script>
+    // شاشة الترحيب: يظهر «ataa store» أولًا، ثم «حياك الله»، ثم تنزاح الشاشة تلقائيًا.
+    (function () {
+      var intro = document.getElementById('intro');
+      if (!intro) return;
+      document.body.classList.add('intro-lock');
+      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var done = false;
+
+      function finish() {
+        if (done) return;
+        done = true;
+        intro.classList.add('intro-out');
+        document.body.classList.remove('intro-lock');
+        window.setTimeout(function () { intro.remove(); }, 800);
+      }
+
+      window.setTimeout(finish, reduced ? 1200 : 3200);
+      intro.addEventListener('click', finish);
+      intro.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') finish();
+      });
+    })();
+  </script>
+
+<script type="module">
+import { FFmpeg } from './vendor/ffmpeg/index.js'
+import { fetchFile, toBlobURL } from './vendor/util/index.js'
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1) الحالة والثوابت
+   ══════════════════════════════════════════════════════════════════════════ */
+const CORE_SOURCES = [
+  'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm',
+  'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm',
+]
+// سرعة الترميز: كل ما كان الpreset أسرع، كان الترميز أقصر والملف أكبر قليلًا
+const PRESETS = {
+  fast: { preset: 'ultrafast', hint: 'ultrafast · CRF 15 — أسرع 2–3× من المعتاد، والملف أكبر قليلًا' },
+  balanced: { preset: 'superfast', hint: 'superfast · CRF 15 — أسرع ~1.5× بلا فقد واضح في الجودة' },
+  quality: { preset: 'medium', hint: 'medium · CRF 15 — أبطأ، وأصغر ملف بأعلى جودة' },
+  copy: { preset: 'copy', hint: 'نسخ فوري بلا إعادة ترميز — ينتهي في ثوانٍ. لا يرفع الدقة ولا يزيل التشويش.' },
+}
+
+// سقف البِت ريت حسب الدقة الناتجة فعليًا في وضع تيك توك (CRF 15 + maxrate)
+function bitrateFor(height) {
+  if (height <= 1080) return '15M'
+  if (height <= 1440) return '25M'
+  return '35M'
+}
+const TIP_LIST = [
+  'تيك توك يعيد ضغط كل ملف؛ كل ما كانت المدخلات أنظف وأعلى بِت ريت، كان الفقد أقل.',
+  'ارفع الملف الأصلي مباشرة — واتساب وتيليجرام يضغطان الفيديو قبل أن يصل.',
+  'اختر 1080p للسرعة، و2K أو 4K فقط إذا كان المصدر غنيًا بالتفاصيل.',
+  'الملف الناتج MP4 (H.264 + AAC + faststart) ويُقبل بدون تحويل إضافي.',
+  'لاعد التصدير أكثر من مرة؛ كل تمريرة إضافية جيل جديد من الضغط.',
+]
+
+const state = {
+  file: null,
+  kind: null,          // 'video' | 'image'
+  width: 0,
+  height: 0,
+  duration: 0,
+  fps: 0,
+  objectUrl: null,
+  target: 1080,
+  speed: 'fast',
+  fpsCap: 0,         // 0 = إطارات المصدر، 30 = تحديد الإطارات لتسريع الترميز
+  codec: null,       // ترميز الفيديو في المصدر: h264/hevc/av1
+  preset: true,
+  enhance: true,
+  hdr: true,          // تحويل HDR إلى SDR (يُطبَّق فقط لو المصدر HDR)
+  hdrDetected: null,  // { label, transfer } لو وُجد HDR في المصدر
+  layout: 'fill',      // للصور فقط
+  format: 'png',       // للصور فقط
+  busy: false,
+  result: null,
+}
+
+const $ = (id) => document.getElementById(id)
+const el = {
+  dropzone: $('dropzone'), fileInput: $('fileInput'), error: $('error'), errorText: $('errorText'),
+  fileCard: $('fileCard'), previewBox: $('previewBox'), fileName: $('fileName'), metaChips: $('metaChips'),
+  targets: $('targets'), outDims: $('outDims'), speeds: $('speeds'), speedHint: $('speedHint'),
+  presetToggle: $('presetToggle'), enhanceToggle: $('enhanceToggle'), fpsCaps: $('fpsCaps'),
+  hdrToggle: $('hdrToggle'), hdrDot: $('hdrDot'), hdrKnob: $('hdrKnob'), hdrHint: $('hdrHint'), hdrBadge: $('hdrBadge'),
+  imageOpts: $('imageOpts'), layouts: $('layouts'), formats: $('formats'), factorNote: $('factorNote'),
+  startBtn: $('startBtn'), clearBtn: $('clearBtn'), progressCard: $('progressCard'), stageText: $('stageText'),
+  pctText: $('pctText'), barFill: $('barFill'), ffmpegLog: $('ffmpegLog'), resultCard: $('resultCard'),
+  resultPreview: $('resultPreview'), resultSpecs: $('resultSpecs'), sizeCompare: $('sizeCompare'),
+  downloadBtn: $('downloadBtn'), downloadLabel: $('downloadLabel'), againBtn: $('againBtn'), resultNote: $('resultNote'),
+  ttForecast: $('ttForecast'), coverBtn: $('coverBtn'), captionBtn: $('captionBtn'), captionOut: $('captionOut'),
+  historySection: $('historySection'), historyList: $('historyList'), historyClear: $('historyClear'),
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2) أدوات مساعدة
+   ══════════════════════════════════════════════════════════════════════════ */
+const even = (n) => { const r = Math.round(n); return r % 2 === 0 ? r : r + 1 }
+
+function fmtBytes(bytes) {
+  if (!bytes) return '0'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = bytes
+  let i = 0
+  while (value >= 1024 && i < units.length - 1) { value /= 1024; i++ }
+  return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${units[i]}`
+}
+
+function fmtDuration(seconds) {
+  const total = Math.round(seconds || 0)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+function fmtEta(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return ''
+  if (seconds < 60) return `~${Math.max(1, Math.round(seconds))} ثانية`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `~${minutes} دقيقة`
+  return `~${(seconds / 3600).toFixed(1)} ساعة`
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+
+// جودة المصدر تقديريًا: كم بِت لكل بكسل في كل إطار (H.264)
+function qualityLabel(bitsPerSecond, width, height, fps) {
+  const rate = fps > 0 ? fps : 30
+  const pixels = (width || 1080) * (height || 1920)
+  if (!bitsPerSecond || !pixels) return ''
+  const perPixel = bitsPerSecond / (pixels * rate)
+  if (perPixel >= 0.1) return 'ممتازة'
+  if (perPixel >= 0.06) return 'جيدة'
+  if (perPixel >= 0.03) return 'مقبولة'
+  return 'منخفضة'
+}
+
+// ما يعطيه تيك توك لكل دقة تقريبًا (Mbps). التقدير يربط بِت ريت ملفك بهذا الرقم.
+const TIKTOK_MBPS = [[2160, 6], [1440, 4], [1080, 2.6], [720, 1.5], [480, 0.8]]
+function tiktokForecast(bitsPerSecond, height) {
+  const row = TIKTOK_MBPS.find(([h]) => height >= h) || TIKTOK_MBPS[TIKTOK_MBPS.length - 1]
+  const targetMbps = row[1]
+  const ratio = (bitsPerSecond / 1e6) / targetMbps
+  const keep = Math.max(30, Math.min(98, Math.round(45 + 28 * Math.log2(Math.max(1, ratio)))))
+  const verdict = keep >= 85 ? 'ممتاز — الضغط لن يلاحظ عليه'
+    : keep >= 70 ? 'جيد — تفاصيل واضحة'
+      : keep >= 55 ? 'مقبول — تفاصيل ناعمة'
+        : 'ضعيف — ارفع الدقة أو البِت ريت'
+  const note = `التقدير مبني على ≈${targetMbps} Mbps لتيك توك عند هذه الدقة، وليس وعدًا بنتيجة نهائية.`
+  return { targetMbps, keep, verdict, note }
+}
+
+function showError(message) {
+  el.errorText.textContent = message
+  el.error.hidden = false
+}
+
+function clearError() { el.error.hidden = true }
+
+function setStage(text) { el.stageText.textContent = text }
+
+function setProgress(percent) {
+  const value = Math.max(0, Math.min(100, Math.round(percent)))
+  el.barFill.style.width = `${value}%`
+  el.pctText.textContent = `${value}%`
+}
+
+function chip(label, value, ltr) {
+  const span = document.createElement('span')
+  span.className = 'inline-flex items-center gap-1 rounded-full border border-line bg-soft/70 px-2.5 py-1 text-[11.5px] text-muted'
+  span.textContent = label ? `${label} ${value}` : value
+  if (ltr) span.dir = 'ltr'
+  return span
+}
+
+// خطة الدقة الناتجة:
+// • لو الطلب أقل من المصدر نُنزّل إلى الطلب (أسرع بكثير).
+// • لو الطلب أعلى من المصدر نكبّر — بحد أقصى ×2 — لأن التكبير ×4 على wasm يعني
+//   أربعة أضعاف العمل بلا تفاصيل حقيقية تُضاف.
+// • النتيجة: لو المصدر بنفس الدقة المطلوبة لا يُضاف مقياس إطلاقًا.
+function outDims(width, height, target) {
+  const srcWidth = width || 1080
+  const srcHeight = height || 1920
+  const short = Math.min(srcWidth, srcHeight) || target
+  const outShort = target <= short ? target : Math.min(target, short * 2)
+  const factor = outShort / short
+  return { width: even(srcWidth * factor), height: even(srcHeight * factor), factor }
+}
+
+/* HDR → SDR: سلسلة zscale الرسمية. تفكّ حقل PQ/HLG إلى ضوء خطي،
+   تُطبِّق tonemap Hable (يحفظ تفاصيل الإضاءة العالية)، ثم تعود إلى BT.709. */
+const TONEMAP_CHAIN = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p'
+
+// كشف HDR من صندوق colr/nclx في MP4/MOV (transfer 16 = PQ/HDR10، 18 = HLG)
+// + قراءة الترميز من صندوق stsd. نقرأ أول 2MB وآخر 2MB لأن moov قد يكون في أي طرف.
+async function detectSource(file) {
+  const result = { hdr: null, codec: null }
+  if (!file.type.startsWith('video/')) return result
+  const found = []
+  const scan = async (start, end) => {
+    const bytes = new Uint8Array(await file.slice(start, end).arrayBuffer())
+    const text = new TextDecoder('latin1').decode(bytes)
+    let from = 0
+    while (true) {
+      const at = text.indexOf('nclx', from)
+      if (at < 0 || at + 10 > bytes.length) break
+      found.push({
+        primaries: (bytes[at + 4] << 8) | bytes[at + 5],
+        transfer: (bytes[at + 6] << 8) | bytes[at + 7],
+      })
+      from = at + 4
+    }
+    if (!result.codec) {
+      const fourcc = text.match(/avc1|avc3|hvc1|hev1|av01|vp09/)
+      if (fourcc) result.codec = { avc1: 'h264', avc3: 'h264', hvc1: 'hevc', hev1: 'hevc', av01: 'av1', vp09: 'vp9' }[fourcc[0]]
+    }
+  }
+  try {
+    await scan(0, Math.min(file.size, 2 * 1024 * 1024))
+    if ((!found.length || !result.codec) && file.size > 4 * 1024 * 1024) await scan(file.size - 2 * 1024 * 1024, file.size)
+  } catch {
+    return result
+  }
+  const hdr = found.find((item) => item.transfer === 16 || item.transfer === 18)
+  if (hdr) result.hdr = { label: hdr.transfer === 18 ? 'HLG' : 'HDR10', transfer: hdr.transfer }
+  return result
+}
+
+// يقرأ مخرجات `ffmpeg -i` بلا فك ترميز: الترميز، المسارات، المدة، الـ fps.
+function parseProbe(text) {
+  const info = { codec: null, videoIndex: 0, videoCount: 0, duration: 0, fps: 0, hasAudio: /Stream #\d+:\d+.*: Audio:/.test(text), streams: [] }
+  const duration = text.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/)
+  if (duration) info.duration = Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3])
+  for (const line of text.split('\n')) {
+    if (!/Video:/.test(line)) continue
+    const index = /Stream #\d+:(\d+)/.exec(line)
+    const dims = /(\d{2,5})x(\d{2,5})/.exec(line)
+    const rate = /([\d.]+)\s*fps/.exec(line)
+    const codec = /Video:\s*([a-z0-9_]+)/i.exec(line)
+    info.streams.push({
+      index: index ? Number(index[1]) : 0,
+      width: dims ? Number(dims[1]) : 0,
+      height: dims ? Number(dims[2]) : 0,
+      fps: rate ? Number(rate[1]) : 0,
+      codec: codec ? codec[1].toLowerCase() : '',
+    })
+  }
+  info.videoCount = info.streams.length
+  if (info.streams.length) {
+    // بعض مقاطع «الستوري» تحمل أكثر من مسار فيديو (غلاف أو صورة قصيرة).
+    // ffmpeg يختار الأول افتراضيًا، فيخرج مقطع بثوانٍ. نختار أكبر مسار دقةً.
+    const best = info.streams.slice().sort((a, b) => b.width * b.height - a.width * a.height)[0]
+    info.videoIndex = best.index
+    info.codec = best.codec || info.codec
+    info.fps = best.fps || 0
+  }
+  return info
+}
+
+// النسخ الفوري ممكن إذا كان المصدر H.264 وبنفس الدقة ودون تغيير الألوان أو الإطارات
+function canCopyPath() {
+  if (!state.file || state.kind !== 'video') return false
+  if (state.codec && state.codec !== 'h264') return false
+  if (state.hdrDetected) return false
+  if (Math.abs(outDims(state.width, state.height, state.target).factor - 1) > 0.001) return false
+  if (state.fpsCap && state.fps && Math.abs(state.fpsCap - Math.min(60, state.fps)) > 0.5) return false
+  return true
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3) قراءة بيانات الملف (أبعاد + fps + مدة)
+   ══════════════════════════════════════════════════════════════════════════ */
+function loadMediaElement(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    if (file.type.startsWith('image/')) {
+      const img = new Image()
+      img.onload = () => resolve({ kind: 'image', url, width: img.naturalWidth, height: img.naturalHeight })
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('تعذّر قراءة هذه الصورة. جرّب PNG أو JPG.')) }
+      img.src = url
+      return
+    }
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    video.muted = true
+    video.playsInline = true
+    video.onloadedmetadata = () => resolve({ kind: 'video', url, width: video.videoWidth, height: video.videoHeight, duration: video.duration, video })
+    video.onerror = () => { URL.revokeObjectURL(url); reject(new Error('تعذّر قراءة هذا المقطع. جرّب MP4 أو MOV.')) }
+    video.src = url
+  })
+}
+
+// يقيس معدل الإطارات الحقيقي عبر requestVideoFrameCallback (أفضل تقدير متاح بلا ffprobe)
+function detectFps(video) {
+  if (!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) return Promise.resolve(0)
+  return new Promise((resolve) => {
+    let frames = 0
+    let started = 0
+    let settled = false
+    const finish = (value) => {
+      if (settled) return
+      settled = true
+      try { video.pause(); video.currentTime = 0 } catch {}
+      resolve(value)
+    }
+    const tick = (now) => {
+      if (!started) started = now
+      frames++
+      if (now - started < 900) video.requestVideoFrameCallback(tick)
+      else {
+        const elapsed = (performance.now() - started) / 1000
+        finish(elapsed > 0.2 ? Math.round((frames / elapsed) * 10) / 10 : 0)
+      }
+    }
+    video.requestVideoFrameCallback(tick)
+    video.play().catch(() => finish(0))
+    setTimeout(() => finish(0), 2500)
+  })
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4) محرك FFmpeg.wasm (يُحمَّل مرة واحدة، نواة esm إلزامية للـ module worker)
+   ══════════════════════════════════════════════════════════════════════════ */
+let ffmpeg = null
+let loadPromise = null
+let progressSink = null
+let logSink = null
+const ffmpegLogs = []
+
+async function getFFmpeg() {
+  if (ffmpeg) return ffmpeg
+  if (loadPromise) return loadPromise
+  loadPromise = (async () => {
+    // مهم: مكتبة ffmpeg تحلّ classWorkerURL نسبةً إلى ملفها (vendor/ffmpeg/classes.js)
+    // وليس نسبةً إلى الصفحة، لذلك نمرّر مسارًا مطلقًا محسوبًا من عنوان الصفحة.
+    const workerURL = new URL('./vendor/ffmpeg/worker.js', document.baseURI).href
+    let lastError = null
+    for (const base of CORE_SOURCES) {
+      const instance = new FFmpeg()
+      instance.on('progress', ({ progress }) => {
+        const ratio = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0
+        if (progressSink) progressSink(ratio)
+      })
+      instance.on('log', ({ message }) => {
+        ffmpegLogs.push(message)
+        logSink?.(message)
+      })
+      try {
+        setStage('تحميل محرك المعالجة (مرة واحدة ~31MB)…')
+        setProgress(4)
+        const [coreURL, wasmURL] = await Promise.all([
+          toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
+          toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
+        ])
+        setProgress(14)
+        const config = { coreURL, wasmURL, classWorkerURL: workerURL }
+        let timer = 0
+        await Promise.race([
+          instance.load(config),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('انتهت مهلة تحميل المحرك')), 120000)
+          }),
+        ]).finally(() => clearTimeout(timer))
+        ffmpeg = instance
+        return instance
+      } catch (error) {
+        lastError = error
+        ffmpegLogs.push(String(error))
+        try { instance.terminate() } catch {}
+      }
+    }
+    loadPromise = null
+    throw new Error(`تعذّر تحميل محرك المعالجة. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة.${lastError ? ` (${lastError.message || lastError})` : ''}`)
+  })()
+  return loadPromise
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5) معالجة الفيديو
+   ══════════════════════════════════════════════════════════════════════════ */
+async function renderVideo(file, onProgress) {
+  const instance = await getFFmpeg()
+  const dims = outDims(state.width || 1080, state.height || 1920, state.target)
+  const extension = file.name.toLowerCase().endsWith('.mov') ? 'mov'
+    : file.name.toLowerCase().endsWith('.webm') ? 'webm' : 'mp4'
+  const input = `input.${extension}`
+  const output = 'output.mp4'
+
+  const startedAt = performance.now()
+  progressSink = (ratio) => {
+    const elapsed = (performance.now() - startedAt) / 1000
+    const eta = ratio > 0.02 ? fmtEta((elapsed / ratio) * (1 - ratio)) : ''
+    onProgress(22 + ratio * 70, eta ? `جاري الترميز… متبقي ${eta}` : 'جاري الترميز…')
+  }
+  logSink = (message) => { el.ffmpegLog.textContent = message }
+
+  setStage('قراءة المقطع داخل المتصفح…')
+  onProgress(18, 'قراءة المقطع داخل المتصفح…')
+  ffmpegLogs.length = 0
+  await instance.writeFile(input, await fetchFile(file))
+
+  // معدل الإطارات يأتي من عنصر الفيديو مباشرة — ألغينا تمريرة الاستكشاف
+  // (كانت تقرأ الملف كاملًا مرة ثانية بلا فائدة تُذكر).
+  const fps = state.fps > 0 ? Math.min(60, Math.max(1, state.fps)) : 0
+
+  // تمريرة فحص واحدة بلا فك ترميز: إشارة الألوان + الترميز + المسارات + المدة.
+  setStage('فحص المقطع…')
+  onProgress(19, 'فحص المقطع…')
+  ffmpegLogs.length = 0
+  try { await instance.exec(['-hide_banner', '-i', input]) } catch {}
+  const probeText = ffmpegLogs.join('\n')
+  const info = parseProbe(probeText)
+  if (info.codec) state.codec = info.codec
+  if (info.duration > 0) state.duration = info.duration
+  if (!state.hdrDetected && /smpte2084|arib-std-b67/i.test(probeText)) {
+    state.hdrDetected = { label: /arib-std-b67/i.test(probeText) ? 'HLG' : 'HDR10' }
+    el.metaChips.append(chip('', state.hdrDetected.label))
+  }
+  paintControls()
+
+  let tonemap = Boolean(state.hdrDetected && state.hdr)
+  const fpsSource = info.fps || fps
+  // فلتر fps يُضاف فقط عند تغيير حقيقي. إضافته بلا داعٍ تجبر ffmpeg على
+  // مزامنة كل إطار، وهذا وحده يبطّئ الترميز.
+  let fpsTarget = state.fpsCap > 0 ? state.fpsCap : (fpsSource > 60 ? 60 : 0)
+  if (fpsTarget && fpsSource && Math.abs(fpsTarget - fpsSource) < 0.5) fpsTarget = 0
+
+  const copyPath = state.speed === 'copy' && canCopyPath()
+
+  const buildFilters = () => {
+    const filters = []
+    if (tonemap) filters.push(TONEMAP_CHAIN)
+    // في «أقصى سرعة» نستخدم فلاتر أخف: كل فلتر على wasm يُدفع ثمنه بالثواني
+    const fast = state.speed === 'fast'
+    if (state.enhance) filters.push(fast ? 'hqdn3d=1:1:2:2' : 'hqdn3d=1:1:4:4')
+    // بلا مقياس إن كانت الدقة هي نفسها: كل فلتر زائد على wasm يُدفع ثمنه بالثواني
+    if (Math.abs(dims.factor - 1) > 0.001) filters.push(`scale=${dims.width}:${dims.height}:flags=${state.speed === 'quality' ? 'lanczos' : 'bicubic'}`)
+    if (state.enhance) filters.push(fast ? 'unsharp=3:3:0.6:3:3:0.4' : 'unsharp=3:3:0.9:3:3:0.5')
+    if (fpsTarget) filters.push(`fps=${Number(fpsTarget.toFixed(3))}`)
+    return filters
+  }
+
+  // رقم المسار من ffmpeg عام (قد يأتي الصوت قبل الفيديو)، لذا نستخدم 0:N مباشرة
+  const mapArgs = ['-map', `0:${info.videoIndex}`, '-map', '0:a:0?']
+  const maxrate = bitrateFor(dims.height)
+  const encodeArgs = (copyAudio) => {
+    if (copyPath) {
+      const list = ['-i', input, ...mapArgs, '-c:v', 'copy']
+      if (copyAudio) list.push('-c:a', 'copy')
+      else list.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000')
+      list.push('-movflags', '+faststart', output)
+      return list
+    }
+    const filters = buildFilters()
+    const list = ['-i', input, ...mapArgs]
+    if (filters.length) list.push('-vf', filters.join(','))
+    list.push('-c:v', 'libx264', '-preset', PRESETS[state.speed].preset, '-threads', '0')
+    if (state.preset) {
+      list.push('-profile:v', 'high', '-level', dims.height > 1440 ? '5.1' : '4.2', '-pix_fmt', 'yuv420p',
+        '-crf', '15', '-maxrate', maxrate, '-bufsize', `${parseInt(maxrate, 10) * 2}M`)
+    } else {
+      list.push('-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '18')
+    }
+    // بعد التحويل نضع وسم BT.709 صريحًا حتى لا يعيد المشغّل تفسير الألوان
+    if (tonemap) list.push('-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709')
+    // صوت AAC الأصلي يُنسخ كما هو: أسرع وبلا جيل ضغط جديد
+    if (copyAudio) list.push('-c:a', 'copy')
+    else list.push('-c:a', 'aac', '-b:a', state.preset ? '256k' : '160k', '-ar', '48000')
+    list.push('-movflags', '+faststart', output)
+    return list
+  }
+
+  let audioCopied = extension === 'mp4'
+  setStage(copyPath ? 'نسخ مباشر بلا إعادة ترميز…' : tonemap ? 'تحويل HDR إلى SDR ثم الترميز…' : 'جاري رفع الجودة والترميز…')
+  // محاولات مرتبة: بلا تحويل HDR إن فشل zscale، ثم بترميز AAC إن فشل نسخ الصوت
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      await instance.exec(encodeArgs(audioCopied))
+      break
+    } catch (error) {
+      ffmpegLogs.push(String(error))
+      let retry = false
+      if (tonemap) { tonemap = false; retry = true }
+      else if (audioCopied) { audioCopied = false; retry = true }
+      if (!retry) throw error
+      await instance.deleteFile(output).catch(() => {})
+      setStage('إعادة المحاولة بمعاملات أخرى…')
+    }
+  }
+
+  onProgress(96, 'تجهيز الملف…')
+  // فحص المدة الناتجة: أي قصّ غير متوقع يُكتشف بدل أن يمرّ صامتًا
+  let outputDuration = 0
+  try {
+    ffmpegLogs.length = 0
+    await instance.exec(['-hide_banner', '-i', output])
+    const match = ffmpegLogs.join('\n').match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/)
+    if (match) outputDuration = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])
+  } catch {}
+  const sourceDuration = info.duration || state.duration || 0
+  const truncated = sourceDuration > 1 && outputDuration > 0 && outputDuration < sourceDuration * 0.95
+  if (truncated) console.warn(`اتوقع القصّ: المصدر ${sourceDuration}s والناتج ${outputDuration}s`)
+  const data = await instance.readFile(output)
+  const buffer = new ArrayBuffer(data.byteLength)
+  new Uint8Array(buffer).set(data)
+  const blob = new Blob([buffer], { type: 'video/mp4' })
+
+  await instance.deleteFile(input).catch(() => {})
+  await instance.deleteFile(output).catch(() => {})
+  progressSink = null
+  logSink = null
+
+  return {
+    blob,
+    width: dims.width,
+    height: dims.height,
+    ext: 'mp4',
+    codec: 'H.264 High',
+    hdr: tonemap ? 'HDR → SDR (BT.709)' : null,
+    audio: audioCopied ? 'AAC أصلي (نسخ)' : state.preset ? 'AAC 256k' : 'AAC 160k',
+    fps: fpsTarget || fpsSource || fps,
+    duration: outputDuration || sourceDuration,
+    truncated,
+    copied: copyPath,
+    upscaled: dims.factor > 1.001,
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6) معالجة الصور — Canvas + Sharpening Convolution
+   ══════════════════════════════════════════════════════════════════════════ */
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img) }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('تعذّر قراءة هذه الصورة.')) }
+    img.src = url
+  })
+}
+
+function toBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('تعذّر تجهيز الصورة الناتجة.'))), type, quality)
+  })
+}
+
+// مصفوفة حدّة 3×3:  0 -1 0 / -1 5 -1 / 0 -1 0  (بقوة قابلة للضبط)
+async function sharpenCanvas(canvas, strength, onProgress) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  const width = canvas.width
+  const height = canvas.height
+  const source = ctx.getImageData(0, 0, width, height)
+  const target = ctx.createImageData(width, height)
+  const src = source.data
+  const out = target.data
+  const a = strength
+  const center = 1 + 4 * a
+  const stride = width * 4
+  const band = 128
+
+  for (let startRow = 0; startRow < height; startRow += band) {
+    const endRow = Math.min(height, startRow + band)
+    for (let y = startRow; y < endRow; y++) {
+      const row = y * stride
+      const up = row - stride
+      const down = row + stride
+      for (let x = 0; x < width; x++) {
+        const i = row + x * 4
+        if (y === 0 || x === 0 || y === height - 1 || x === width - 1) {
+          out[i] = src[i]; out[i + 1] = src[i + 1]; out[i + 2] = src[i + 2]; out[i + 3] = src[i + 3]
+          continue
+        }
+        const left = i - 4
+        const right = i + 4
+        const upper = up + x * 4
+        const lower = down + x * 4
+        for (let c = 0; c < 3; c++) {
+          const value = src[i + c] * center - a * (src[left + c] + src[right + c] + src[upper + c] + src[lower + c])
+          out[i + c] = value < 0 ? 0 : value > 255 ? 255 : value
+        }
+        out[i + 3] = src[i + 3]
+      }
+    }
+    onProgress?.(endRow / height)
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+  ctx.putImageData(target, 0, 0)
+}
+
+async function renderImage(file, onProgress) {
+  const image = await loadImage(file)
+  const width = even(state.target)
+  const height = even((state.target * 16) / 9)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('متصفحك لا يدعم معالجة الصور هنا.')
+
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+
+  const naturalWidth = image.naturalWidth
+  const naturalHeight = image.naturalHeight
+  const containScale = Math.min(width / naturalWidth, height / naturalHeight)
+
+  if (state.layout === 'fit') {
+    // خلفية ضبابية تعبّئ الإطار ثم الصورة كاملة في الوسط
+    const coverScale = Math.max(width / naturalWidth, height / naturalHeight)
+    ctx.filter = `blur(${Math.round(width * 0.035)}px) brightness(0.6) saturate(1.05)`
+    ctx.drawImage(image, (width - naturalWidth * coverScale) / 2, (height - naturalHeight * coverScale) / 2,
+      naturalWidth * coverScale, naturalHeight * coverScale)
+    ctx.filter = 'none'
+    ctx.drawImage(image, (width - naturalWidth * containScale) / 2, (height - naturalHeight * containScale) / 2,
+      naturalWidth * containScale, naturalHeight * containScale)
+  } else {
+    // ملء الإطار: تكبير لقيمة الغلاف مع قصّ الأطراف — أعلى حدّة ممكنة
+    const coverScale = Math.max(width / naturalWidth, height / naturalHeight)
+    ctx.drawImage(image, (width - naturalWidth * coverScale) / 2, (height - naturalHeight * coverScale) / 2,
+      naturalWidth * coverScale, naturalHeight * coverScale)
+  }
+
+  onProgress(40, 'تكبير الصورة (Lanczos-like)…')
+
+  if (state.enhance) {
+    const maxPixels = 6_000_000
+    if (width * height <= maxPixels) {
+      await sharpenCanvas(canvas, 0.55, (ratio) => onProgress(40 + ratio * 45, 'تقوية الحدّة…'))
+    } else {
+      // صور 4K على أجهزة ضعيفة: نكتفي بالتكبير عالي الجودة لتفادي نفاد الذاكرة
+      onProgress(70, 'تقوية الحدّة…')
+    }
+  }
+
+  const type = state.format === 'webp' ? 'image/webp' : 'image/png'
+  let blob = await toBlob(canvas, type, 1)
+  let ext = state.format
+  let codec = state.format === 'webp' ? 'WebP 100%' : 'PNG'
+
+  // بعض المتصفحات لا ترمّز WebP من Canvas → نعود إلى PNG تلقائيًا
+  if (state.format === 'webp' && blob.type !== 'image/webp') {
+    blob = await toBlob(canvas, 'image/png', 1)
+    ext = 'png'
+    codec = 'PNG (بديل)'
+  }
+
+  onProgress(94, 'تجهيز الملف…')
+  return {
+    blob,
+    width,
+    height,
+    ext,
+    codec,
+    audio: '—',
+    fps: 0,
+    upscaled: state.target > Math.min(naturalWidth, naturalHeight),
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7) الواجهة
+   ══════════════════════════════════════════════════════════════════════════ */
+function paintToggle(kind) {
+  const on = kind === 'preset' ? state.preset : kind === 'enhance' ? state.enhance : state.hdr
+  const dot = kind === 'preset' ? $('presetDot') : kind === 'enhance' ? $('enhanceDot') : el.hdrDot
+  const knob = kind === 'preset' ? $('presetKnob') : kind === 'enhance' ? $('enhanceKnob') : el.hdrKnob
+  const button = kind === 'preset' ? el.presetToggle : kind === 'enhance' ? el.enhanceToggle : el.hdrToggle
+  dot.className = `relative mt-0.5 h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-accent-soft' : 'bg-white/15'}`
+  knob.className = `absolute top-0.5 size-5 rounded-full transition-all ${on ? 'bg-ink' : 'bg-white/70'}`
+  knob.style.right = on ? '2px' : '18px'
+  button.setAttribute('aria-checked', String(on))
+}
+
+function paintControls() {
+  if (state.speed === 'copy' && !canCopyPath()) state.speed = 'fast'
+  el.targets.querySelectorAll('.target-btn').forEach((button) => {
+    const active = Number(button.dataset.target) === state.target
+    button.className = `target-btn flex h-14 flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors ${
+      active ? 'bg-fg bg-zinc-100 text-ink' : 'text-muted hover:text-zinc-100'
+    }`
+    button.setAttribute('aria-pressed', String(active))
+  })
+
+  const copyReady = canCopyPath()
+  el.speeds.querySelectorAll('.speed-btn').forEach((button) => {
+    const active = button.dataset.speed === state.speed
+    const blocked = button.dataset.speed === 'copy' && !copyReady
+    button.className = `speed-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors ${
+      active ? 'bg-zinc-100 text-ink' : blocked ? 'text-faint' : 'text-muted hover:text-zinc-100'
+    }`
+    button.disabled = blocked
+    button.setAttribute('aria-pressed', String(active))
+  })
+  el.fpsCaps.querySelectorAll('.fps-btn').forEach((button) => {
+    const active = Number(button.dataset.fpscap) === state.fpsCap
+    button.className = `fps-btn h-9 rounded-[9px] text-[11.5px] font-medium transition-colors ${
+      active ? 'bg-zinc-100 text-ink' : 'text-muted hover:text-zinc-100'
+    }`
+    button.setAttribute('aria-pressed', String(active))
+  })
+  el.speedHint.textContent = PRESETS[state.speed].hint
+
+  el.layouts.querySelectorAll('.layout-btn').forEach((button) => {
+    const active = button.dataset.layout === state.layout
+    button.className = `layout-btn h-8 rounded-[9px] px-3 text-[12px] font-medium transition-colors ${
+      active ? 'bg-zinc-100 text-ink' : 'text-muted hover:text-zinc-100'
+    }`
+    button.setAttribute('aria-pressed', String(active))
+  })
+
+  el.formats.querySelectorAll('.format-btn').forEach((button) => {
+    const active = button.dataset.format === state.format
+    button.className = `format-btn h-8 rounded-[9px] px-3 text-[12px] font-medium transition-colors ${
+      active ? 'bg-zinc-100 text-ink' : 'text-muted hover:text-zinc-100'
+    }`
+    button.setAttribute('aria-pressed', String(active))
+  })
+
+  paintToggle('preset')
+  paintToggle('enhance')
+  paintToggle('hdr')
+
+  const busy = state.busy
+  el.hdrToggle.disabled = busy || !state.hdrDetected
+  if (state.hdrDetected) {
+    el.hdrBadge.hidden = false
+    el.hdrBadge.textContent = state.hdrDetected.label
+    el.hdrHint.textContent = state.hdr
+      ? `${state.hdrDetected.label} في المصدر — يُحوّل إلى SDR BT.709 بألوان صحيحة (tonemap Hable). أبطأ قليلًا من المصدر العادي.`
+      : 'التحويل متوقف — قد تظهر الألوان باهتة أو داكنة في المشغلات العادية.'
+  } else {
+    el.hdrBadge.hidden = true
+    el.hdrHint.textContent = 'المصدر ليس HDR — لا حاجة لتحويل الألوان.'
+  }
+  el.startBtn.disabled = busy
+  el.clearBtn.disabled = busy
+  document.querySelectorAll('.target-btn, .layout-btn, .format-btn, .speed-btn').forEach((b) => {
+    b.disabled = busy || (b.dataset.speed === 'copy' && !canCopyPath())
+  })
+  el.presetToggle.disabled = busy
+  el.enhanceToggle.disabled = busy
+
+  if (state.kind === 'image') {
+    const dims = { width: even(state.target), height: even((state.target * 16) / 9) }
+    el.outDims.textContent = `الإطار الناتج: ${dims.width}×${dims.height} · ${state.format === 'webp' ? 'WebP 100%' : 'PNG'}`
+    const factor = Math.max(1, state.target / (Math.min(state.width, state.height) || state.target))
+    el.factorNote.textContent = factor > 1.001
+      ? `تكبير حقيقي ×${factor.toFixed(1)} + تقوية حدّة`
+      : 'إعادة تصدير بإطار 9:16 بدون تكبير'
+  } else if (state.width && state.height) {
+    const dims = outDims(state.width, state.height, state.target)
+    el.outDims.textContent = `الناتج: ${dims.width}×${dims.height} · ${state.fps ? `${Math.min(60, Math.round(state.fps))} إطار/ثانية كحد أقصى` : 'إطارات المصدر'}`
+    el.factorNote.textContent = dims.factor > 1.001
+      ? `رفع حقيقي ×${dims.factor.toFixed(1)}`
+      : dims.factor < 0.999
+        ? `تصغير إلى ${dims.width}×${dims.height} — أسرع وأخف`
+        : 'إعادة ترميز بنفس الدقة بجودة أعلى'
+  } else {
+    el.outDims.textContent = ''
+    el.factorNote.textContent = ''
+  }
+}
+
+function resetResult() {
+  if (state.result?.url) URL.revokeObjectURL(state.result.url)
+  state.result = null
+  el.resultCard.hidden = true
+  el.downloadBtn.removeAttribute('href')
+}
+
+function clearFile() {
+  if (state.busy) return
+  if (state.objectUrl) URL.revokeObjectURL(state.objectUrl)
+  resetResult()
+  state.file = null
+  state.kind = null
+  state.width = 0
+  state.height = 0
+  state.duration = 0
+  state.fps = 0
+  state.codec = null
+  state.hdrDetected = null
+  state.objectUrl = null
+  el.fileInput.value = ''
+  el.fileCard.hidden = true
+  el.progressCard.hidden = true
+  el.imageOpts.hidden = true
+  el.previewBox.innerHTML = ''
+  el.metaChips.innerHTML = ''
+  clearError()
+}
+
+async function pickFile(file) {
+  if (!file || state.busy) return
+  clearError()
+  resetResult()
+  if (state.objectUrl) URL.revokeObjectURL(state.objectUrl)
+  state.file = null
+  el.fileCard.hidden = true
+
+  const isImage = file.type.startsWith('image/')
+  const isVideo = file.type.startsWith('video/')
+  if (!isImage && !isVideo) {
+    showError('هذا النوع غير مدعوم. اختر فيديو MP4/MOV/WebM أو صورة PNG/JPG/WebP.')
+    return
+  }
+
+  try {
+    const media = await loadMediaElement(file)
+    state.file = file
+    state.kind = media.kind
+    state.hdrDetected = null
+    state.width = media.width
+    state.height = media.height
+    state.duration = media.duration || 0
+    state.fps = media.kind === 'video' ? await detectFps(media.video) : 0
+    const source = media.kind === 'video' ? await detectSource(file) : { hdr: null, codec: null }
+    state.hdrDetected = source.hdr
+    state.codec = source.codec
+    state.objectUrl = media.url
+    state.target = 1080
+    resetResult()
+
+    el.fileName.textContent = file.name
+    el.previewBox.innerHTML = ''
+    if (media.kind === 'image') {
+      const img = document.createElement('img')
+      img.src = media.url
+      img.alt = 'معاينة الصورة'
+      img.className = 'size-full object-cover'
+      el.previewBox.appendChild(img)
+    } else {
+      const video = document.createElement('video')
+      video.src = media.url
+      video.controls = true
+      video.playsInline = true
+      video.className = 'size-full object-cover'
+      el.previewBox.appendChild(video)
+    }
+
+    el.metaChips.innerHTML = ''
+    el.metaChips.append(
+      chip('', `${media.width}×${media.height}`, true),
+      chip('', fmtBytes(file.size)),
+    )
+    if (media.kind === 'video') {
+      el.metaChips.append(chip('', fmtDuration(media.duration)))
+      el.metaChips.append(chip('', state.fps ? `${state.fps} fps` : 'fps —', true))
+      const seconds = media.duration || 0
+      const bitrate = seconds ? (file.size * 8) / seconds : 0
+      if (bitrate) el.metaChips.append(chip('', `${(bitrate / 1e6).toFixed(1)} Mbps`, true))
+      if (seconds && state.fps) el.metaChips.append(chip('', `${Math.round(seconds * Math.min(60, state.fps))} إطار`))
+      const quality = qualityLabel(bitrate, media.width, media.height, state.fps)
+      if (quality) el.metaChips.append(chip('الجودة', quality))
+      if (state.codec) el.metaChips.append(chip('', state.codec.toUpperCase(), true))
+      if (state.hdrDetected) el.metaChips.append(chip('', state.hdrDetected.label))
+    } else {
+      el.metaChips.append(chip('', 'صورة'))
+    }
+
+    el.imageOpts.hidden = media.kind !== 'image'
+    el.fileCard.hidden = false
+    el.progressCard.hidden = true
+    paintControls()
+  } catch (error) {
+    showError(error.message || 'تعذّر فتح هذا الملف.')
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8) التشغيل + النتيجة
+   ══════════════════════════════════════════════════════════════════════════ */
+async function start() {
+  if (!state.file || state.busy) return
+  clearError()
+  resetResult()
+  state.busy = true
+  paintControls()
+  keepAwake(true)
+  el.progressCard.hidden = false
+  el.barFill.style.width = '0%'
+  setProgress(1)
+  setStage(state.kind === 'image' ? 'تجهيز الصورة…' : 'تحميل محرك المعالجة…')
+  el.ffmpegLog.textContent = ''
+
+  const onProgress = (percent, label) => {
+    setProgress(percent)
+    if (label) setStage(label)
+    document.title = `${Math.round(percent)}% · ataa store`
+  }
+
+  try {
+    const output = state.kind === 'image'
+      ? await renderImage(state.file, onProgress)
+      : await renderVideo(state.file, onProgress)
+
+    setProgress(100)
+    setStage('تم')
+    const url = URL.createObjectURL(output.blob)
+    state.result = { ...output, url }
+    showResult(output, url)
+  } catch (error) {
+    console.error(error)
+    setStage('فشلت المعالجة')
+    setProgress(0)
+    showError(error.message || 'حدث خطأ أثناء المعالجة.')
+    el.progressCard.hidden = true
+  } finally {
+    state.busy = false
+    keepAwake(false)
+    document.title = 'ataa store — رفع جودة الفيديو والصور قبل النشر'
+    paintControls()
+  }
+}
+
+function showResult(output, url) {
+  el.resultPreview.innerHTML = ''
+  if (output.ext === 'mp4') {
+    const video = document.createElement('video')
+    video.src = url
+    video.controls = true
+    video.playsInline = true
+    video.className = 'aspect-[9/16] w-full bg-black object-cover'
+    el.resultPreview.appendChild(video)
+  } else {
+    const img = document.createElement('img')
+    img.src = url
+    img.alt = 'الصورة الناتجة'
+    img.className = 'aspect-[9/16] w-full object-cover'
+    el.resultPreview.appendChild(img)
+  }
+
+  const seconds = output.duration || state.duration || 0
+  const bitrate = seconds ? (output.blob.size * 8) / seconds : 0
+  const frames = output.fps && seconds ? Math.round(output.fps * seconds) : 0
+  const specs = [
+    ['الدقة', `${output.width}×${output.height}`, true],
+    ['حجم الملف', fmtBytes(output.blob.size)],
+    ['الصيغة', output.ext.toUpperCase(), true],
+    [output.ext === 'mp4' ? 'الفيديو' : 'المعالجة', output.codec, output.ext === 'mp4'],
+    ['البِت ريت', bitrate ? `${(bitrate / 1e6).toFixed(1)} Mbps` : '—', true],
+    ['معدل الإطارات', output.fps ? `${output.fps} fps` : '—', true],
+    ['عدد الإطارات', frames ? String(frames) : '—', true],
+    ['المدة', output.ext === 'mp4' ? fmtDuration(seconds) : '—', true],
+    [output.ext === 'mp4' ? 'الصوت' : 'الجودة', output.ext === 'mp4' ? output.audio : '—'],
+  ]
+  if (output.hdr) specs.push(['HDR', output.hdr, true])
+  el.resultSpecs.innerHTML = specs.map(([label, value, ltr]) => `
+    <div>
+      <dt class="text-[11.5px] text-faint">${label}</dt>
+      <dd class="mt-0.5 font-medium tabular-nums"${ltr ? ' dir="ltr"' : ''}>${value}</dd>
+    </div>`).join('')
+
+  const original = state.file.size
+  const produced = output.blob.size
+  const delta = original ? Math.round(((produced - original) / original) * 100) : 0
+  const sign = delta >= 0 ? '+' : ''
+  el.sizeCompare.innerHTML = `الأصلي <span class="font-medium text-zinc-300">${fmtBytes(original)}</span>
+    ← الناتج <span class="font-medium text-accent-soft">${fmtBytes(produced)}</span>
+    <span class="text-faint">(${sign}${delta}%)</span>`
+  el.sizeCompare.innerHTML += `<br /><span class="text-faint">${
+    output.ext === 'mp4'
+      ? 'بِت ريت أعلى = تفاصيل أكثر تصمد أمام ضغط تيك توك.'
+      : 'صيغة غير ضاغطة = جيل ضغط واحد فقط داخل تيك توك.'
+  }</span>`
+
+  // تقدير ما يبقى بعد ضغط تيك توك — من البِت ريت الذي يوزّعه تيك توك لكل دقة
+  const forecast = tiktokForecast(bitrate, output.height)
+  el.ttForecast.hidden = false
+  el.ttForecast.innerHTML = output.ext === 'mp4'
+    ? `بعد الرفع على تيك توك: ينزل الملف إلى ≈${forecast.targetMbps} Mbps، فيبقى ≈<span class="font-medium text-accent-soft">${forecast.keep}%</span> من التفاصيل · <span class="font-medium">${forecast.verdict}</span><br /><span class="text-faint">${forecast.note}</span>`
+    : 'الصور لا يعيد تيك توك ضغطها بطريقة الفيديو — تبقى بجودتها.'
+
+  el.coverBtn.hidden = output.ext !== 'mp4'
+  el.captionBtn.hidden = false
+  el.captionOut.hidden = true
+  el.captionOut.textContent = ''
+
+  saveHistory({
+    name: state.file.name,
+    dims: `${output.width}×${output.height}`,
+    out: fmtBytes(output.blob.size),
+    keep: forecast.keep,
+    at: Date.now(),
+  })
+
+  const base = state.file.name.replace(/\.[^.]+$/, '') || 'clip'
+  el.downloadBtn.href = url
+  el.downloadBtn.download = `${base}-${output.height}p.${output.ext}`
+  el.downloadLabel.textContent = `تنزيل الملف (${fmtBytes(produced)})`
+  el.resultNote.textContent = output.ext === 'mp4'
+    ? [
+        output.truncated
+          ? `تنبيه: الناتج أقصر من المصدر (${fmtDuration(seconds)} × ${fmtDuration(state.duration)}). أعد المعالجة بـ«أقصى سرعة» وأرسل لنا الملف إن تكرر.`
+          : '',
+        output.copied
+          ? 'نسخ مباشر: نفس ترميز المصدر بلا إعادة ترميز — أسرع طريق وأقل فقد.'
+          : output.upscaled
+            ? `تم رفع الدقة إلى ${output.width}×${output.height} بمعدل ${output.fps} إطار/ثانية (حد أقصى 60).`
+            : 'المصدر بهذه الدقة أو أعلى، فأُعيد ترميزه بمعاملات أعلى جودة.',
+      ].filter(Boolean).join(' ')
+    : `إطار 9:16 كامل بدقة ${output.width}×${output.height}.`
+  el.resultCard.hidden = false
+  el.progressCard.hidden = true
+  el.resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8.5) السجل + الغلاف + وصف تيك توك + إبقاء الشاشة صاحية
+   ══════════════════════════════════════════════════════════════════════════ */
+const HISTORY_KEY = 'ataa-history-v1'
+
+function readHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]') } catch { return [] }
+}
+
+function saveHistory(entry) {
+  try {
+    const items = readHistory().filter((item) => !(item.name === entry.name && item.dims === entry.dims))
+    items.unshift(entry)
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 12)))
+  } catch {}
+  renderHistory()
+}
+
+function fmtDate(timestamp) {
+  try { return new Date(timestamp).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' }) } catch { return '' }
+}
+
+function renderHistory() {
+  const items = readHistory()
+  el.historySection.hidden = !items.length
+  if (!items.length) { el.historyList.innerHTML = ''; return }
+  el.historyList.innerHTML = items.map((item) => `
+    <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line px-5 py-2.5 first:border-t-0">
+      <span class="min-w-0 flex-1 truncate text-zinc-200">${escapeHtml(item.name || '')}</span>
+      <span class="tabular-nums text-faint" dir="ltr">${escapeHtml(item.dims || '')} · ${escapeHtml(item.out || '')}</span>
+      <span class="rounded-full border border-line px-2 py-0.5 text-[11px] ${item.keep >= 85 ? 'text-accent-soft' : item.keep >= 70 ? 'text-zinc-300' : 'text-amber-300'}">تيك توك ~${item.keep}%</span>
+      <span class="text-[11px] text-faint">${fmtDate(item.at)}</span>
+    </li>`).join('')
+}
+
+function seekTo(video, time) {
+  return new Promise((resolve) => {
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      video.removeEventListener('seeked', done)
+      resolve()
+    }
+    video.addEventListener('seeked', done)
+    try { video.currentTime = time } catch { done() }
+    setTimeout(done, 1500)
+  })
+}
+
+// حِدّة الإطار = متوسط فروق الإضاءة بين البكسلات المتجاورة
+function sharpness(data, width, height) {
+  const luma = (i) => data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114
+  let total = 0
+  let count = 0
+  for (let y = 1; y < height - 1; y += 2) {
+    for (let x = 1; x < width - 1; x += 2) {
+      const i = (y * width + x) * 4
+      const base = luma(i)
+      total += Math.abs(base - luma(i + 4))
+      total += Math.abs(base - luma(i + width * 4))
+      count += 2
+    }
+  }
+  return count ? total / count : 0
+}
+
+// غلاف 1080×1920: نجرّب ست لقطات ونختار الأكثر حدّة تلقائيًا
+async function downloadCover() {
+  if (!state.file || state.kind !== 'video' || !state.objectUrl) return
+  const label = el.coverBtn.textContent
+  el.coverBtn.disabled = true
+  el.coverBtn.textContent = '… يختار أفضل لقطة'
+  try {
+    const video = document.createElement('video')
+    video.src = state.objectUrl
+    video.muted = true
+    video.playsInline = true
+    video.preload = 'auto'
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = resolve
+      video.onerror = () => reject(new Error('تعذّر قراءة المقطع لإنشاء الغلاف.'))
+      setTimeout(() => reject(new Error('انتهت المهلة قبل قراءة المقطع.')), 15000)
+    })
+    const duration = video.duration || state.duration || 1
+    const probe = document.createElement('canvas')
+    probe.width = 240
+    probe.height = 426
+    const probeCtx = probe.getContext('2d', { willReadFrequently: true })
+    let best = { score: -1, time: duration * 0.3 }
+    for (const fraction of [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]) {
+      const time = Math.min(Math.max(duration * fraction, 0.05), Math.max(duration - 0.05, 0.05))
+      await seekTo(video, time)
+      if (!video.videoWidth) continue
+      probeCtx.drawImage(video, 0, 0, probe.width, probe.height)
+      const score = sharpness(probeCtx.getImageData(0, 0, probe.width, probe.height).data, probe.width, probe.height)
+      if (score > best.score) best = { score, time }
+    }
+    await seekTo(video, best.time)
+    const canvas = document.createElement('canvas')
+    canvas.width = 1080
+    canvas.height = 1920
+    const ctx = canvas.getContext('2d')
+    const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight)
+    ctx.drawImage(video, (canvas.width - video.videoWidth * scale) / 2, (canvas.height - video.videoHeight * scale) / 2,
+      video.videoWidth * scale, video.videoHeight * scale)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+    if (!blob) throw new Error('تعذّر إنشاء صورة الغلاف.')
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${(state.file.name.replace(/\.[^.]+$/, '') || 'cover')}-cover.jpg`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  } catch (error) {
+    showError(error.message || 'تعذّر إنشاء الغلاف.')
+  } finally {
+    el.coverBtn.disabled = false
+    el.coverBtn.textContent = label
+  }
+}
+
+// مساعد الذكاء الاصطناعي: يكتب وصفًا وهاشتاقات جاهزة لنتيجة الترميز
+async function chat(messages) {
+  let reply = ''
+  try {
+    const res = await fetch('./api/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages }),
+    })
+    const data = await res.json().catch(() => null)
+    reply = (data && data.reply) || ''
+    if (!reply && res.status === 429) throw new Error('المساعد مشغول الآن. انتظر نصف دقيقة وجرّب.')
+  } catch (error) {
+    if (error && error.message && error.message.includes('مشغول')) throw error
+  }
+  if (reply) return reply
+  const res = await fetch('https://text.pollinations.ai/openai', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'openai', messages: [{ role: 'system', content: 'أجب بالعربية باختصار.' }, ...messages], max_tokens: 500 }),
+  })
+  const data = await res.json().catch(() => null)
+  return (data?.choices?.[0]?.message?.content || '').trim()
+}
+
+async function writeCaption() {
+  const result = state.result
+  if (!result) return
+  el.captionBtn.disabled = true
+  el.captionOut.hidden = false
+  el.captionOut.textContent = '… يكتب الوصف'
+  try {
+    const prompt = [
+      `اكتب وصفًا قصيرًا جاهزًا لتيك توك بالعربية لمقطع بجودة ${result.width}×${result.height}`,
+      result.fps ? `و${result.fps} إطار في الثانية` : '',
+      `ومدة ${fmtDuration(result.duration || state.duration)}.`,
+      'اكتب 3 أسطر ثم 6 هاشتاقات مناسبة. لا تستخدم Markdown ولا تشرح خطواتك.',
+    ].filter(Boolean).join(' ')
+    const reply = await chat([{ role: 'user', content: prompt }])
+    el.captionOut.textContent = reply || 'تعذّر توليد الوصف الآن. جرّب مرة ثانية.'
+  } catch (error) {
+    el.captionOut.textContent = error.message || 'تعذّر توليد الوصف الآن.'
+  } finally {
+    el.captionBtn.disabled = false
+  }
+}
+
+// Wake Lock: تبقى الشاشة صاحية حتى لا يقطع النظام الترميز
+let wakeLock = null
+async function keepAwake(on) {
+  if (!('wakeLock' in navigator)) return
+  try {
+    if (on) {
+      if (!wakeLock) wakeLock = await navigator.wakeLock.request('screen')
+      wakeLock.addEventListener?.('release', () => { wakeLock = null })
+    } else if (wakeLock) {
+      await wakeLock.release()
+      wakeLock = null
+    }
+  } catch {}
+}
+
+window.addEventListener('beforeunload', (event) => {
+  if (!state.busy) return
+  event.preventDefault()
+  event.returnValue = ''
+})
+
+/* ══════════════════════════════════════════════════════════════════════════
+   9) ربط الأحداث
+   ══════════════════════════════════════════════════════════════════════════ */
+el.fileInput.addEventListener('change', (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (file) pickFile(file)
+})
+
+;['dragenter', 'dragover'].forEach((type) => {
+  el.dropzone.addEventListener(type, (event) => {
+    event.preventDefault()
+    el.dropzone.classList.add('border-accent-soft/60', 'bg-panel')
+  })
+})
+;['dragleave', 'drop'].forEach((type) => {
+  el.dropzone.addEventListener(type, (event) => {
+    event.preventDefault()
+    el.dropzone.classList.remove('border-accent-soft/60')
+  })
+})
+el.dropzone.addEventListener('drop', (event) => {
+  const file = event.dataTransfer?.files?.[0]
+  if (file) pickFile(file)
+})
+
+el.targets.addEventListener('click', (event) => {
+  const button = event.target.closest('.target-btn')
+  if (!button || state.busy) return
+  state.target = Number(button.dataset.target)
+  paintControls()
+})
+
+el.speeds.addEventListener('click', (event) => {
+  const button = event.target.closest('.speed-btn')
+  if (!button || state.busy) return
+  state.speed = button.dataset.speed
+  paintControls()
+})
+
+el.layouts.addEventListener('click', (event) => {
+  const button = event.target.closest('.layout-btn')
+  if (!button || state.busy) return
+  state.layout = button.dataset.layout
+  paintControls()
+})
+
+el.formats.addEventListener('click', (event) => {
+  const button = event.target.closest('.format-btn')
+  if (!button || state.busy) return
+  state.format = button.dataset.format
+  paintControls()
+})
+
+el.presetToggle.addEventListener('click', () => {
+  if (state.busy) return
+  state.preset = !state.preset
+  paintControls()
+})
+
+el.enhanceToggle.addEventListener('click', () => {
+  if (state.busy) return
+  state.enhance = !state.enhance
+  paintControls()
+})
+
+el.hdrToggle.addEventListener('click', () => {
+  if (state.busy || !state.hdrDetected) return
+  state.hdr = !state.hdr
+  paintControls()
+})
+
+el.startBtn.addEventListener('click', start)
+el.clearBtn.addEventListener('click', clearFile)
+el.againBtn.addEventListener('click', () => {
+  resetResult()
+  el.fileCard.scrollIntoView({ behavior: 'smooth', block: 'start' })
+})
+
+el.fpsCaps.addEventListener('click', (event) => {
+  const button = event.target.closest('.fps-btn')
+  if (!button || state.busy) return
+  state.fpsCap = Number(button.dataset.fpscap) || 0
+  paintControls()
+})
+
+el.coverBtn.addEventListener('click', downloadCover)
+
+el.captionBtn.addEventListener('click', writeCaption)
+
+el.captionOut.addEventListener('click', () => {
+  const text = el.captionOut.textContent.trim()
+  if (text) {
+    navigator.clipboard?.writeText(text).catch(() => {})
+    el.resultNote.textContent = 'تم نسخ الوصف.'
+  }
+})
+
+el.historyClear.addEventListener('click', () => {
+  try { localStorage.removeItem(HISTORY_KEY) } catch {}
+  renderHistory()
+})
+
+renderHistory()
+
+// نصائح أسفل الصفحة
+$('tips').innerHTML = TIP_LIST.map((tip) => `
+  <li class="flex gap-2.5">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mt-0.5 size-4 shrink-0 text-accent-soft"><path d="m5 13 4 4L19 7"/></svg>
+    <span>${tip}</span>
+  </li>`).join('')
+
+paintControls()
+</script>
+</body>
+</html>
